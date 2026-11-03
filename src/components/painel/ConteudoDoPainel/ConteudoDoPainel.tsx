@@ -101,6 +101,7 @@ export function ConteudoDoPainel({
         mostrarOperadores={blocos.rankingOperadores}
         rankingClientes={estatisticas.rankingClientes}
         mostrarClientes={blocos.rankingClientes}
+        diferencaKgMonitorada={estatisticas.diferencaKgMonitorada}
         metricas={metricas}
         onMetricasChange={onMetricasChange}
         modoRelatorio={modoRelatorio}

@@ -1,7 +1,7 @@
 import { densidadeMediaDoProjeto, statusConformidade, type ContextoFaixa } from '@/lib/densidade';
 import { statusExibidoLicenca, statusExpiracaoLicenca } from '@/lib/licenca';
 import { diffPercent } from '@/lib/fogoUtils';
-import { diferencaKgExcedida } from '@/lib/avaliarRegra';
+import { diferencaKgExcedida, monitoraDiferencaKg } from '@/lib/avaliarRegra';
 import { paraKg } from '@/helpers/parseNumbers';
 import type { RegraDeteccao } from '@/schemas/regraDeteccao';
 import type { License, Projeto } from '@/types';
@@ -69,6 +69,7 @@ export interface EstatisticasDeFogos {
   rankingUmb: RankingItem[];
   rankingOperadores: RankingItem[];
   rankingClientes: RankingItem[];
+  diferencaKgMonitorada: boolean;
 }
 
 export interface EstatisticasDeLicencas {
@@ -347,6 +348,7 @@ export function calcularEstatisticasDeFogos(
     rankingUmb: soOsSelecionados(calcularRanking(fogos, itensCaminhaoDoProjeto, motivoPorFogo), filtros.caminhaoIds),
     rankingOperadores: soOsSelecionados(calcularRanking(fogos, itensOperadoresDoProjeto, motivoPorFogo), filtros.operadorIds),
     rankingClientes: calcularRanking(fogos, itensClienteDoProjeto, motivoPorFogo),
+    diferencaKgMonitorada: monitoraDiferencaKg(regras),
   };
 }
 

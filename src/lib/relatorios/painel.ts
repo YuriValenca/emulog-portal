@@ -44,6 +44,7 @@ const estatisticasSchema = z.object({
   rankingUmb: z.array(rankingItemSchema),
   rankingOperadores: z.array(rankingItemSchema),
   rankingClientes: z.array(rankingItemSchema),
+  diferencaKgMonitorada: z.boolean(),
   licencasAtivas: z.number(),
   licencasExpirando: z.number(),
   licencasDisponiveis: z.number(),

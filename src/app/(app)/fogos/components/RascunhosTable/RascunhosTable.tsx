@@ -8,6 +8,7 @@ import {
   amostrasForaDaFaixa, faixaDoProjeto, motivoDoAlerta, statusConformidade, valorForaDaFaixa, type ContextoFaixa,
 } from '@/lib/densidade';
 import type { ProjetoRascunho } from '@/schemas/projetoRascunho';
+import { monitoraDiferencaKg } from '@/lib/avaliarRegra';
 import type { RegraDeteccao } from '@/schemas/regraDeteccao';
 import { PillDiferenca } from '../PillDiferenca/PillDiferenca';
 import { PillConformidade } from '../PillConformidade/PillConformidade';
@@ -35,6 +36,8 @@ function rotuloDias(data: Date, agora: Date): string {
 export default function RascunhosTable({
   rascunhos, contextoFaixa, regras, nomePorUid, agora, fotosPorRascunho, onSelect,
 }: RascunhosTableProps) {
+  const mostrarDiferenca = monitoraDiferencaKg(regras);
+
   return (
     <div className={styles.rolagem}>
       <table className={styles.table}>
@@ -48,7 +51,7 @@ export default function RascunhosTable({
             <th>UMB</th>
             <th>Kg prev.</th>
             <th>Kg apl.</th>
-            <th>Dif.</th>
+            {mostrarDiferenca && <th>Dif.</th>}
             <th>Dens. média</th>
             <th>Fora da faixa</th>
             <th>Furos</th>
@@ -80,9 +83,11 @@ export default function RascunhosTable({
                 <td className={styles.secundario}>{info?.caminhao?.placa ?? '—'}</td>
                 <td className={clsx(styles.numero, styles.secundario)}>{formatarKg(info?.kgPrevisto)}</td>
                 <td className={styles.numero}>{formatarKg(info?.kgAplicado)}</td>
-                <td>
-                  <PillDiferenca dif={dif} regras={regras} />
-                </td>
+                {mostrarDiferenca && (
+                  <td>
+                    <PillDiferenca dif={dif} regras={regras} />
+                  </td>
+                )}
                 <td className={clsx(styles.numero, mediaFora && styles.critico)}>
                   {final !== null ? final.toFixed(2) : '—'}
                 </td>

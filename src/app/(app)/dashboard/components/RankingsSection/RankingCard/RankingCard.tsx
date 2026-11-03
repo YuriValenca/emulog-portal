@@ -120,6 +120,10 @@ const SEGMENTOS_DE_ALERTA = [
   { dataKey: 'alertasDensidadeEKg', nome: 'Densidade e Kg', cor: 'var(--crit)' },
 ] as const;
 
+type SegmentoDeAlerta = (typeof SEGMENTOS_DE_ALERTA)[number];
+
+const SEGMENTOS_SO_DENSIDADE = SEGMENTOS_DE_ALERTA.filter((segmento) => segmento.dataKey === 'alertasDensidade');
+
 const ESTILO_DO_ROTULO = { fill: 'var(--text)', fontSize: 12 };
 
 const formatarValor = (valor: number, metrica: MetricaRanking) =>
@@ -148,10 +152,10 @@ function SeletorDeMetrica({ metrica, onChange }: SeletorDeMetricaProps) {
   );
 }
 
-function LegendaDeAlertas() {
+function LegendaDeAlertas({ segmentos }: { segmentos: readonly SegmentoDeAlerta[] }) {
   return (
     <ul className={styles.legenda}>
-      {SEGMENTOS_DE_ALERTA.map((segmento) => (
+      {segmentos.map((segmento) => (
         <li key={segmento.dataKey} className={styles.itemLegenda}>
           <span className={styles.marcadorLegenda} style={{ background: segmento.cor }} />
           {segmento.nome}
@@ -161,7 +165,7 @@ function LegendaDeAlertas() {
   );
 }
 
-type CampoDeAlerta = (typeof SEGMENTOS_DE_ALERTA)[number]['dataKey'];
+type CampoDeAlerta = SegmentoDeAlerta['dataKey'];
 
 function ultimoSegmentoComValor(item: RankingItem): CampoDeAlerta | undefined {
   return SEGMENTOS_DE_ALERTA.findLast((segmento) => item[segmento.dataKey] > 0)?.dataKey;
@@ -183,9 +187,9 @@ function rotuloDoTotal(dados: RankingItem[], campo: CampoDeAlerta) {
 }
 
 // Recharts só reconhece `Bar` como filho direto do gráfico, então isto devolve elementos, não um componente.
-function barrasDeAlerta(dados: RankingItem[], animar: boolean) {
-  return SEGMENTOS_DE_ALERTA.map((segmento, indice) => {
-    const ultimo = indice === SEGMENTOS_DE_ALERTA.length - 1;
+function barrasDeAlerta(dados: RankingItem[], segmentos: readonly SegmentoDeAlerta[], animar: boolean) {
+  return segmentos.map((segmento, indice) => {
+    const ultimo = indice === segmentos.length - 1;
     return (
       <Bar
         key={segmento.dataKey}
@@ -240,16 +244,18 @@ interface RankingCardProps {
   tipoDeRotulo?: TipoDeRotulo;
   metrica: MetricaRanking;
   onMetricaChange?: (metrica: MetricaRanking) => void;
+  diferencaKgMonitorada: boolean;
   modoRelatorio?: boolean;
 }
 
 export function RankingCard({
-  entidade, items, tipoDeRotulo = 'pessoa', metrica, onMetricaChange, modoRelatorio = false,
+  entidade, items, tipoDeRotulo = 'pessoa', metrica, onMetricaChange, diferencaKgMonitorada, modoRelatorio = false,
 }: RankingCardProps) {
   const { dados, altura, larguraEixo } = usePreparoDados(items, tipoDeRotulo);
   const { titulo, nomeNoTooltip } = METRICAS[metrica];
   const margemDireita = margemParaOsValores(dados, metrica);
   const emAlertas = metrica === 'totalAlertas';
+  const segmentos = diferencaKgMonitorada ? SEGMENTOS_DE_ALERTA : SEGMENTOS_SO_DENSIDADE;
 
   return (
     <div className={styles.card}>
@@ -257,7 +263,7 @@ export function RankingCard({
         <p className={styles.cardTitle}>{`${titulo} ${entidade}`}</p>
         {!modoRelatorio && onMetricaChange && <SeletorDeMetrica metrica={metrica} onChange={onMetricaChange} />}
       </div>
-      {emAlertas && <LegendaDeAlertas />}
+      {emAlertas && <LegendaDeAlertas segmentos={segmentos} />}
       <div className={styles.areaDoGrafico} style={{ minHeight: altura }}>
         <ResponsiveContainer minHeight={altura}>
           <BarChart data={dados} layout="vertical" barCategoryGap="20%" margin={{ top: 0, right: margemDireita, bottom: 0, left: 0 }}>
@@ -286,7 +292,7 @@ export function RankingCard({
               labelStyle={{ color: 'var(--text)' }}
               itemStyle={{ color: 'var(--text)' }}
             />
-            {emAlertas ? barrasDeAlerta(dados, !modoRelatorio) : barraSimples(metrica, !modoRelatorio)}
+            {emAlertas ? barrasDeAlerta(dados, segmentos, !modoRelatorio) : barraSimples(metrica, !modoRelatorio)}
           </BarChart>
         </ResponsiveContainer>
       </div>

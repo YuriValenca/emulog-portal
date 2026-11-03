@@ -22,8 +22,6 @@ export function avaliarRegra(regra: RegraDeteccao, valor: number): boolean {
   return valor === regra.valor1;
 }
 
-const LIMITE_DIFERENCA_KG_PADRAO = 5;
-
 export function condicaoDaRegra(regra: RegraDeteccao): string {
   const unidade = METRICA_UNIDADE[regra.metrica];
   if (regra.operador === 'entre') return `entre ${regra.valor1}${unidade} e ${regra.valor2}${unidade}`;
@@ -34,15 +32,16 @@ function regrasDeDiferencaKg(regras: RegraDeteccao[]): RegraDeteccao[] {
   return regras.filter((regra) => regra.metrica === 'diferenca_kg');
 }
 
-/** Sem regra de diferença de Kg cadastrada, vale o limite padrão de 5%. */
+export function monitoraDiferencaKg(regras: RegraDeteccao[]): boolean {
+  return regrasDeDiferencaKg(regras).length > 0;
+}
+
 export function diferencaKgExcedida(dif: number, regras: RegraDeteccao[]): boolean {
-  const regrasDeKg = regrasDeDiferencaKg(regras);
-  if (regrasDeKg.length === 0) return dif > LIMITE_DIFERENCA_KG_PADRAO;
-  return regrasDeKg.some((regra) => avaliarRegra(regra, dif));
+  return regrasDeDiferencaKg(regras).some((regra) => avaliarRegra(regra, dif));
 }
 
 export function criterioDiferencaKg(regras: RegraDeteccao[]): string {
   const regrasDeKg = regrasDeDiferencaKg(regras);
-  if (regrasDeKg.length === 0) return `Limite padrão: acima de ${LIMITE_DIFERENCA_KG_PADRAO}%`;
+  if (regrasDeKg.length === 0) return 'Sem regra de diferença de Kg cadastrada';
   return `Regra da empresa: ${regrasDeKg.map(condicaoDaRegra).join(' ou ')}`;
 }

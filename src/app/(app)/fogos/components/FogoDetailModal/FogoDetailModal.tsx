@@ -9,7 +9,9 @@ import { diffPercent, densidadeInicialFinalMedia, densidadesAmostra, conclusaoEm
 import { isAmostraGrupo, valorVazio, horaDaPesagem, numeroDaAmostra, numeroOuNull } from '@/lib/amostras';
 import { situacaoCalibragem, type SituacaoCalibragem } from '@/lib/calibragem';
 import { faixaDoProjeto } from '@/lib/densidade';
+import { monitoraDiferencaKg } from '@/lib/avaliarRegra';
 import { useContextoFaixa } from '@/hooks/useContextoFaixa';
+import { useRegrasDeteccao } from '@/hooks/ocorrencias/useRegrasDeteccao';
 import type { AmostraItem, FogoDetalhavel } from '@/schemas/projeto';
 import { SecaoFuros } from './SecaoFuros';
 import { GaleriaFotos } from './GaleriaFotos';
@@ -138,12 +140,15 @@ function AbaAmostras({ projeto }: { projeto: FogoDetalhavel }) {
 function AbaInformacoes({ projeto }: { projeto: FogoDetalhavel }) {
   const info = projeto.informacoesOperacao;
   const dif = info ? diffPercent(info.kgPrevisto, info.kgAplicado) : null;
+  const { regras } = useRegrasDeteccao(projeto.companyId);
 
   return (
     <>
       <div className={styles.grid}>
         <Caixa rotulo="Kg previsto / aplicado" mono>{formatarKg(info?.kgPrevisto)} / {formatarKg(info?.kgAplicado)} kg</Caixa>
-        <Caixa rotulo="Diferença" mono>{dif !== null ? `${dif.toFixed(1)}%` : '—'}</Caixa>
+        {monitoraDiferencaKg(regras) && (
+          <Caixa rotulo="Diferença" mono>{dif !== null ? `${dif.toFixed(1)}%` : '—'}</Caixa>
+        )}
         <Caixa rotulo="Unidade de bombeamento">{info?.caminhao?.placa ?? '—'}</Caixa>
         <Caixa rotulo="Produto">{info?.produto?.nome ?? '—'}</Caixa>
         <Caixa rotulo="Equipe">{info?.equipe?.map((m) => m.nome).join(', ') || '—'}</Caixa>

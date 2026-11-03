@@ -21,6 +21,7 @@ interface RankingsSectionProps {
   mostrarOperadores: boolean;
   rankingClientes: RankingItem[];
   mostrarClientes: boolean;
+  diferencaKgMonitorada: boolean;
   metricas: MetricasDosRankings;
   onMetricasChange?: (metricas: MetricasDosRankings) => void;
   modoRelatorio?: boolean;
@@ -33,6 +34,7 @@ export function RankingsSection({
   mostrarOperadores,
   rankingClientes,
   mostrarClientes,
+  diferencaKgMonitorada,
   metricas,
   onMetricasChange,
   modoRelatorio = false,
@@ -68,6 +70,7 @@ export function RankingsSection({
           items={itensUmb}
           metrica={metricas.umb}
           onMetricaChange={alterarMetrica('umb')}
+          diferencaKgMonitorada={diferencaKgMonitorada}
           modoRelatorio={modoRelatorio}
         />
       </BlocoAnimado>
@@ -77,6 +80,7 @@ export function RankingsSection({
           items={itensOperadores}
           metrica={metricas.operadores}
           onMetricaChange={alterarMetrica('operadores')}
+          diferencaKgMonitorada={diferencaKgMonitorada}
           modoRelatorio={modoRelatorio}
         />
       </BlocoAnimado>
@@ -87,6 +91,7 @@ export function RankingsSection({
           tipoDeRotulo="nomeLongo"
           metrica={metricas.clientes}
           onMetricaChange={alterarMetrica('clientes')}
+          diferencaKgMonitorada={diferencaKgMonitorada}
           modoRelatorio={modoRelatorio}
         />
       </BlocoAnimado>
