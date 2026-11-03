@@ -1,4 +1,5 @@
 import type { Projeto } from '@/types';
+import type { InformacoesOperacao } from '@/schemas/projeto';
 import type { ProjetoRascunho } from '@/schemas/projetoRascunho';
 import type { RegraDeteccao } from '@/schemas/regraDeteccao';
 import type { OcorrenciaTipo } from '@/schemas/ocorrencia';
@@ -16,9 +17,13 @@ export interface OcorrenciaDetectada {
 
 const MS_DIA = 24 * 60 * 60 * 1000;
 
+export type FogoDetectavel = Pick<Projeto, 'nomeProjeto' | 'amostras'> & {
+  informacoesOperacao?: Partial<InformacoesOperacao>;
+};
+
 const nomeDoFogo = (fogo: { nomeProjeto?: string }) => fogo.nomeProjeto?.trim() || 'Sem nome';
 
-function detectarDensidadeForaDaFaixa(projeto: Projeto, contexto: ContextoFaixa): OcorrenciaDetectada | null {
+function detectarDensidadeForaDaFaixa(projeto: FogoDetectavel, contexto: ContextoFaixa): OcorrenciaDetectada | null {
   const faixa = faixaDoProjeto(projeto, contexto);
   const fora = densidadesForaDaFaixa(projeto.amostras ?? [], faixa);
   if (fora.length === 0) return null;
@@ -32,7 +37,7 @@ function detectarDensidadeForaDaFaixa(projeto: Projeto, contexto: ContextoFaixa)
 }
 
 export function detectarOcorrenciasDoProjeto(
-  projeto: Projeto,
+  projeto: FogoDetectavel,
   contexto: ContextoFaixa,
   regras: RegraDeteccao[]
 ): OcorrenciaDetectada[] {

@@ -13,11 +13,18 @@ import { MultiSelect } from '@/components/ui/Multiselect/Multiselect';
 import { Button } from '@/components/ui/Button/Button';
 import { useToast } from '@/components/ui/Toast/Toast';
 import { useCreateProjeto } from '@/hooks/fogos/useProjetos';
+import { useContextoFaixa } from '@/hooks/useContextoFaixa';
+import { useRegrasDeteccao } from '@/hooks/ocorrencias/useRegrasDeteccao';
 import { paraKg } from '@/helpers/parseNumbers';
-import { formatarKg } from '@/lib/fogoUtils';
+import { diffPercent, formatarKg } from '@/lib/fogoUtils';
+import { monitoraDiferencaKg } from '@/lib/avaliarRegra';
+import { detectarOcorrenciasDoProjeto, type OcorrenciaDetectada } from '@/lib/deteccaoOcorrencia';
+import type { ContextoFaixa } from '@/lib/densidade';
+import type { RegraDeteccao } from '@/schemas/regraDeteccao';
 import { hojeLocal } from '@/helpers/dataLocal';
 import { rotuloCaminhao } from '@/helpers/rotuloCaminhao';
 import type { Produto, Caminhao, Operador, Cliente } from '@/types';
+import { PillDiferenca } from '../PillDiferenca/PillDiferenca';
 import { SecaoAmostras, isAmostraCompleta, type TipoDensidade } from './SecaoAmostras';
 import { SecaoFurosFormulario } from './SecaoFurosFormulario';
 import { SecaoFotosFormulario } from './SecaoFotosFormulario';
@@ -88,6 +95,86 @@ interface PendingConfirmation {
   numero: number;
 }
 
+interface DadosDoFogo {
+  values: FormValues;
+  companyId: string;
+  uidUsuario: string;
+  produtos: Produto[];
+  caminhoes: Caminhao[];
+  operadores: Operador[];
+  clientesAtivos: Cliente[];
+  equipeIds: string[];
+  furos: FurosFormulario | null;
+  fotos: string[];
+}
+
+function montarFogo({
+  values, companyId, uidUsuario, produtos, caminhoes, operadores, clientesAtivos, equipeIds, furos, fotos,
+}: DadosDoFogo) {
+  const caminhao = caminhoes.find((c) => c.id === values.caminhaoId);
+  const produto = produtos.find((p) => p.id === values.produtoId);
+  const cliente = clientesAtivos.find((c) => c.id === values.clienteId);
+  const equipe = equipeIds
+    .map((id) => operadores.find((o) => o.id === id))
+    .filter((o): o is Operador => Boolean(o))
+    .map((o) => ({ id: o.id, nome: o.nome }));
+
+  return {
+    nomeProjeto: values.nomeProjeto,
+    cliente: cliente ? { id: cliente.id, nome: cliente.nome } : null,
+    companyId,
+    uidUsuario,
+    data: values.data,
+    amostras: values.amostras.map((amostra, index) => ({
+      amostraId: index,
+      densidadeInicial: amostra.densidadeInicial,
+      densidadeFinal: amostra.densidadeFinal,
+    })),
+    numeroNF: values.numeroNF,
+    kgPrevisto: paraKg(values.kgPrevisto),
+    kgAplicado: furos ? somarCargasDigitadas(furos.itens) : paraKg(values.kgAplicado),
+    caminhao: caminhao ? { id: caminhao.id, placa: caminhao.placa } : null,
+    produto: produto ? { id: produto.id, nome: produto.nome } : null,
+    equipe,
+    informacoesGerais: values.informacoesGerais,
+    furos: furos ? furosParaSalvar(furos) : null,
+    fotos,
+  };
+}
+
+type FogoMontado = ReturnType<typeof montarFogo>;
+
+interface FogoComOcorrencias {
+  fogo: FogoMontado;
+  ocorrencias: OcorrenciaDetectada[];
+}
+
+function ocorrenciasDoFogo(fogo: FogoMontado, contextoFaixa: ContextoFaixa, regras: RegraDeteccao[]): OcorrenciaDetectada[] {
+  const { nomeProjeto, amostras, kgPrevisto, kgAplicado, produto } = fogo;
+  return detectarOcorrenciasDoProjeto(
+    { nomeProjeto, amostras, informacoesOperacao: { kgPrevisto, kgAplicado, produto } },
+    contextoFaixa,
+    regras
+  );
+}
+
+function AvisoDeOcorrencias({ ocorrencias }: { ocorrencias: OcorrenciaDetectada[] }) {
+  return (
+    <>
+      <p>
+        {ocorrencias.length === 1
+          ? 'Ao salvar, este fogo vai gerar 1 ocorrência:'
+          : `Ao salvar, este fogo vai gerar ${ocorrencias.length} ocorrências:`}
+      </p>
+      <ul className={styles.listaOcorrencias}>
+        {ocorrencias.map((ocorrencia) => (
+          <li key={`${ocorrencia.tipo}-${ocorrencia.regraId}`}>{ocorrencia.descricao}</li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 interface CriarFogoModalProps {
   open: boolean;
   onClose: () => void;
@@ -103,6 +190,8 @@ export default function CriarFogoModal({
   open, onClose, companyId, uidUsuario, produtos, caminhoes, operadores, clientes,
 }: CriarFogoModalProps) {
   const { criarProjeto, isCriando } = useCreateProjeto();
+  const contextoFaixa = useContextoFaixa(companyId);
+  const { regras } = useRegrasDeteccao(companyId);
   const { toast } = useToast();
   const [equipeIds, setEquipeIds] = useState<string[]>([]);
   const [portalContainer, setPortalContainer] = useState<HTMLFormElement | null>(null);
@@ -112,6 +201,7 @@ export default function CriarFogoModal({
   const [furos, setFuros] = useState<FurosFormulario | null>(null);
   const [fotos, setFotos] = useState<string[]>([]);
   const [erroAoSalvar, setErroAoSalvar] = useState<string | null>(null);
+  const [fogoComOcorrencias, setFogoComOcorrencias] = useState<FogoComOcorrencias | null>(null);
 
   const {
     register, control, handleSubmit, reset, setValue, setError, clearErrors, formState: { errors },
@@ -128,8 +218,12 @@ export default function CriarFogoModal({
   const caminhaoIdValue = useWatch({ control, name: 'caminhaoId' });
   const produtoIdValue = useWatch({ control, name: 'produtoId' });
   const clienteIdValue = useWatch({ control, name: 'clienteId' });
+  const kgPrevistoValue = useWatch({ control, name: 'kgPrevisto' });
+  const kgAplicadoValue = useWatch({ control, name: 'kgAplicado' });
 
   const clientesAtivos = clientes.filter((c) => c.ativo);
+  const kgAplicadoAtual = furos ? somarCargasDigitadas(furos.itens) : kgAplicadoValue;
+  const diferencaKg = diffPercent(kgPrevistoValue, kgAplicadoAtual);
 
   const maxDate = hojeLocal();
 
@@ -175,42 +269,10 @@ export default function CriarFogoModal({
     setConfirmClearOpen(false);
   };
 
-  const montarFogo = (values: FormValues) => {
-    const caminhao = caminhoes.find((c) => c.id === values.caminhaoId);
-    const produto = produtos.find((p) => p.id === values.produtoId);
-    const cliente = clientesAtivos.find((c) => c.id === values.clienteId);
-    const equipe = equipeIds
-      .map((id) => operadores.find((o) => o.id === id))
-      .filter((o): o is Operador => Boolean(o))
-      .map((o) => ({ id: o.id, nome: o.nome }));
-
-    return {
-      nomeProjeto: values.nomeProjeto,
-      cliente: cliente ? { id: cliente.id, nome: cliente.nome } : null,
-      companyId,
-      uidUsuario,
-      data: values.data,
-      amostras: values.amostras.map((amostra, index) => ({
-        amostraId: index,
-        densidadeInicial: amostra.densidadeInicial,
-        densidadeFinal: amostra.densidadeFinal,
-      })),
-      numeroNF: values.numeroNF,
-      kgPrevisto: paraKg(values.kgPrevisto),
-      kgAplicado: furos ? somarCargasDigitadas(furos.itens) : paraKg(values.kgAplicado),
-      caminhao: caminhao ? { id: caminhao.id, placa: caminhao.placa } : null,
-      produto: produto ? { id: produto.id, nome: produto.nome } : null,
-      equipe,
-      informacoesGerais: values.informacoesGerais,
-      furos: furos ? furosParaSalvar(furos) : null,
-      fotos,
-    };
-  };
-
-  const onSubmit = async (values: FormValues) => {
+  const salvarFogo = async (fogo: FogoMontado) => {
     setErroAoSalvar(null);
     try {
-      const { fotosEnviadas } = await criarProjeto(montarFogo(values));
+      const { fotosEnviadas } = await criarProjeto(fogo);
       if (!fotosEnviadas) {
         toast({
           title: 'Fogo salvo, mas as fotos não foram enviadas',
@@ -222,6 +284,24 @@ export default function CriarFogoModal({
       console.error('[CriarFogoModal] falha ao salvar fogo:', erro);
       setErroAoSalvar('Não foi possível salvar o fogo. Confira sua permissão nesta empresa e tente novamente.');
     }
+  };
+
+  const onSubmit = async (values: FormValues) => {
+    const fogo = montarFogo({
+      values, companyId, uidUsuario, produtos, caminhoes, operadores, clientesAtivos, equipeIds, furos, fotos,
+    });
+    const ocorrencias = ocorrenciasDoFogo(fogo, contextoFaixa, regras);
+    if (ocorrencias.length > 0) {
+      setFogoComOcorrencias({ fogo, ocorrencias });
+      return;
+    }
+    await salvarFogo(fogo);
+  };
+
+  const salvarCienteDasOcorrencias = async () => {
+    if (!fogoComOcorrencias) return;
+    await salvarFogo(fogoComOcorrencias.fogo);
+    setFogoComOcorrencias(null);
   };
 
   const dicaParaSalvar = !podeSalvar && (
@@ -296,6 +376,13 @@ export default function CriarFogoModal({
             )}
           </div>
 
+          {monitoraDiferencaKg(regras) && (
+            <div className={styles.diferencaKg}>
+              <span>Diferença entre Kg previsto e aplicado</span>
+              <PillDiferenca dif={diferencaKg} regras={regras} />
+            </div>
+          )}
+
           <div className={styles.row}>
             <Select
               value={caminhaoIdValue ?? ''}
@@ -350,6 +437,17 @@ export default function CriarFogoModal({
         }
         onConfirm={handleConfirmDensidade}
         onCancel={() => setPendingConfirmation(null)}
+      />
+
+      <ConfirmModal
+        open={fogoComOcorrencias !== null}
+        title="Este fogo vai gerar ocorrências"
+        description={fogoComOcorrencias && <AvisoDeOcorrencias ocorrencias={fogoComOcorrencias.ocorrencias} />}
+        confirmLabel="Estou ciente, continuar"
+        cancelLabel="Conferir valores"
+        isConfirming={isCriando}
+        onConfirm={salvarCienteDasOcorrencias}
+        onCancel={() => setFogoComOcorrencias(null)}
       />
 
       <ConfirmModal
