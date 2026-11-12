@@ -66,6 +66,10 @@ service cloud.firestore {
         && faixa.min <= faixa.max;
     }
 
+    function legendaDaMidiaValida(legenda) {
+      return legenda is string && legenda.size() <= 200;
+    }
+
     match /companies/{companyId} {
       allow read: if signedIn() && (isSuperadmin() || sameCompany(companyId) || resource.data.parentCompanyId == companyId());
       allow create: if isSuperadmin();
@@ -288,14 +292,16 @@ service cloud.firestore {
       match /midias/{midiaId} {
         allow read: if isSuperadmin() || sameCompany(resource.data.companyId);
         allow create: if (isSuperadmin() || sameCompany(request.resource.data.companyId))
-          && request.resource.data.keys().hasOnly(['companyId', 'projetoId', 'enviadoPor', 'criadoEm', 'imagem'])
+          && request.resource.data.keys().hasOnly(['companyId', 'projetoId', 'enviadoPor', 'criadoEm', 'imagem', 'legenda'])
           && request.resource.data.projetoId == id
           && request.resource.data.enviadoPor == uid()
           && request.resource.data.criadoEm is timestamp
           && request.resource.data.imagem is string
-          && request.resource.data.imagem.size() < 1000000;
-        allow update: if sameCompany(resource.data.companyId)
-          && request.resource.data.diff(resource.data).affectedKeys().size() == 0;
+          && request.resource.data.imagem.size() < 1000000
+          && (!('legenda' in request.resource.data) || legendaDaMidiaValida(request.resource.data.legenda));
+        allow update: if (isSuperadmin() || sameCompany(resource.data.companyId))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['legenda'])
+          && (!('legenda' in request.resource.data) || legendaDaMidiaValida(request.resource.data.legenda));
         allow delete: if resource == null || isSuperadmin() || sameCompany(resource.data.companyId);
       }
     }

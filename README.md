@@ -193,7 +193,7 @@ alteráveis com `affectedKeys().hasOnly([...])`.
 | `users` | papel e vínculo com a empresa |
 | `caminhoes` · `operadores` · `produtos` · `clientes` | cadastros por empresa |
 | `projetos` | o fogo completo, com amostras e furos |
-| `projetos/{id}/midias` | fotos da operação, em base64 no próprio documento (< 1 MB) enquanto não há Storage; até 10 por fogo, lidas só ao abrir o detalhe |
+| `projetos/{id}/midias` | fotos da operação, em base64 no próprio documento (< 1 MB) enquanto não há Storage; até 10 por fogo, lidas só ao abrir o detalhe. `legenda` opcional (até 200 caracteres) é o único campo editável depois de criada |
 | `projetos_meta` | espelho leve do fogo (nome, data, empresa) para listar e paginar sem puxar as amostras |
 | `regras_deteccao` | regras de diferença de Kg que geram ocorrência |
 | `ocorrencias` | desvios, automáticos e manuais |
