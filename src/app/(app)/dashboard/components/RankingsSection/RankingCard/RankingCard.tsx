@@ -11,7 +11,6 @@ const ALTURA_POR_ITEM = 26;
 const ALTURA_MINIMA = ALTURA_POR_ITEM * 2;
 const LARGURA_EIXO_MINIMA = 48;
 const PADDING_EIXO = 16;
-const FONTE_MEDICAO = '500 12px sans-serif';
 
 export type TipoDeRotulo = 'pessoa' | 'nomeLongo';
 
@@ -38,11 +37,14 @@ function limitarNomes(label: string, maxNomes: number): string {
 
 let contextoMedicao: CanvasRenderingContext2D | null | undefined;
 
+// Medir com 'sans-serif' (Arial no Windows) subestima a Inter da página: o valor quebrava linha e o nome era cortado
+const fonteDeMedicao = () => `500 12px ${getComputedStyle(document.body).fontFamily || 'sans-serif'}`;
+
 function obterContextoMedicao(): CanvasRenderingContext2D | null {
   if (typeof document === 'undefined') return null;
   if (contextoMedicao === undefined) {
     const contexto = document.createElement('canvas').getContext('2d');
-    if (contexto) contexto.font = FONTE_MEDICAO;
+    if (contexto) contexto.font = fonteDeMedicao();
     contextoMedicao = contexto;
   }
   return contextoMedicao;
@@ -125,6 +127,7 @@ type SegmentoDeAlerta = (typeof SEGMENTOS_DE_ALERTA)[number];
 const SEGMENTOS_SO_DENSIDADE = SEGMENTOS_DE_ALERTA.filter((segmento) => segmento.dataKey === 'alertasDensidade');
 
 const ESTILO_DO_ROTULO = { fill: 'var(--text)', fontSize: 12 };
+const ESPACO_ANTES_DO_VALOR = 5;
 
 const formatarValor = (valor: number, metrica: MetricaRanking) =>
   metrica === 'kgAplicado' ? `${formatarKg(Math.round(valor))} kg` : String(valor);
@@ -179,7 +182,7 @@ function rotuloDoTotal(dados: RankingItem[], campo: CampoDeAlerta) {
     if (!item || ultimoSegmentoComValor(item) !== campo || !viewBox || !('width' in viewBox)) return null;
     const { x = 0, y = 0, width = 0, height = 0 } = viewBox;
     return (
-      <text x={x + width + 5} y={y + height / 2} dy={4} {...ESTILO_DO_ROTULO}>
+      <text x={x + width + ESPACO_ANTES_DO_VALOR} y={y + height / 2} dy={4} {...ESTILO_DO_ROTULO}>
         {item.totalAlertas}
       </text>
     );
@@ -209,20 +212,26 @@ function barrasDeAlerta(dados: RankingItem[], segmentos: readonly SegmentoDeAler
   });
 }
 
+// O position="right" do Recharts quebra o texto que não cabe na margem; um <text> cru nunca quebra
+function rotuloDoValor(metrica: MetricaRanking) {
+  return function RotuloDoValor({ value, viewBox }: LabelProps) {
+    if (!viewBox || !('width' in viewBox)) return null;
+    const { x = 0, y = 0, width = 0, height = 0 } = viewBox;
+    return (
+      <text x={x + width + ESPACO_ANTES_DO_VALOR} y={y + height / 2} dy={4} {...ESTILO_DO_ROTULO}>
+        {formatarValor(Number(value), metrica)}
+      </text>
+    );
+  };
+}
+
 function barraSimples(metrica: MetricaRanking, animar: boolean) {
   return (
     <Bar dataKey={metrica} fill="var(--data)" radius={[0, 4, 4, 0]} barSize={16} isAnimationActive={animar}>
-      <LabelList
-        dataKey={metrica}
-        position="right"
-        {...ESTILO_DO_ROTULO}
-        formatter={(value) => formatarValor(Number(value), metrica)}
-      />
+      <LabelList dataKey={metrica} content={rotuloDoValor(metrica)} />
     </Bar>
   );
 }
-
-const ESPACO_ANTES_DO_VALOR = 5;
 const FOLGA_DO_VALOR = 4;
 
 /** Só o espaço que o maior número escrito depois da barra precisa. */
