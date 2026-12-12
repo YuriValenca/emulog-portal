@@ -266,8 +266,15 @@ function itensCaminhaoDoProjeto(projeto: Projeto): RefRanking[] {
   return caminhao ? [{ id: caminhao.id, label: caminhao.placa }] : [];
 }
 
-function itensOperadoresDoProjeto(projeto: Projeto): RefRanking[] {
-  return (projeto.informacoesOperacao?.equipe ?? []).map((membro) => ({ id: membro.id, label: membro.nome }));
+const semAcentoEMinusculo = (texto: string) => texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+export const ehCargoDeOperador = (cargo: string) => semAcentoEMinusculo(cargo).includes('operador');
+
+function itensOperadoresDoProjeto(idsDosOperadores: Set<string>) {
+  return (projeto: Projeto): RefRanking[] =>
+    (projeto.informacoesOperacao?.equipe ?? [])
+      .filter((membro) => idsDosOperadores.has(membro.id))
+      .map((membro) => ({ id: membro.id, label: membro.nome }));
 }
 
 function itensClienteDoProjeto(projeto: Projeto): RefRanking[] {
@@ -333,6 +340,7 @@ export function calcularEstatisticasDeFogos(
   filtros: FiltrosDeFogos,
   contextoFaixa: ContextoFaixa,
   regras: RegraDeteccao[],
+  idsDosOperadores: Set<string>,
   agora: Date = new Date()
 ): EstatisticasDeFogos {
   const fogos = filtrarFogos(projetos, filtros);
@@ -347,7 +355,7 @@ export function calcularEstatisticasDeFogos(
     fogosAgrupados: calcularAgrupamentos(fogos, granularidadeGrafico, filtros.inicio, fimDoGrafico),
     granularidadeGrafico,
     rankingUmb: soOsSelecionados(calcularRanking(fogos, itensCaminhaoDoProjeto, motivoPorFogo), filtros.caminhaoIds),
-    rankingOperadores: soOsSelecionados(calcularRanking(fogos, itensOperadoresDoProjeto, motivoPorFogo), filtros.operadorIds),
+    rankingOperadores: soOsSelecionados(calcularRanking(fogos, itensOperadoresDoProjeto(idsDosOperadores), motivoPorFogo), filtros.operadorIds),
     rankingClientes: calcularRanking(fogos, itensClienteDoProjeto, motivoPorFogo),
     diferencaKgMonitorada: monitoraDiferencaKg(regras),
   };
