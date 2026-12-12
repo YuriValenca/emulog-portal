@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { collection, getDocs, query, Timestamp, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
+import { fimDoDia, inicioDoDia } from '@/helpers/dataLocal';
 import { projetoSchema, type Projeto } from '@/schemas/projeto';
 import { buscarMidias, urlDaMidia } from '@/hooks/fogos/useMidias';
 import type { FogoDoRelatorio } from '@/lib/relatorios/pdf/DocumentoDeFogos';
@@ -12,16 +13,6 @@ export interface IntervaloDoRelatorio {
   inicio: string;
   fim: string;
 }
-
-export const inicioDoDia = (data: string) => {
-  const [ano, mes, dia] = data.split('-').map(Number);
-  return new Date(ano, mes - 1, dia, 0, 0, 0);
-};
-
-export const fimDoDia = (data: string) => {
-  const [ano, mes, dia] = data.split('-').map(Number);
-  return new Date(ano, mes - 1, dia, 23, 59, 59, 999);
-};
 
 async function buscarFogosDoIntervalo(companyId: string, { inicio, fim }: IntervaloDoRelatorio): Promise<Projeto[]> {
   const snap = await getDocs(
