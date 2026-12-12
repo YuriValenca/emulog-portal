@@ -14,6 +14,7 @@ export function useDashboardStats(
   datas: IntervaloDigitado,
   caminhaoIds: string[],
   operadorIds: string[],
+  clienteIds: string[],
   contextoFaixa: ContextoFaixa
 ) {
   const projetosQuery = useProjetosPeriodo(companyId, datas);
@@ -26,14 +27,14 @@ export function useDashboardStats(
     return {
       ...calcularEstatisticasDeFogos(
         projetosQuery.data,
-        { ...intervaloDasDatas(datas), caminhaoIds, operadorIds },
+        { ...intervaloDasDatas(datas), caminhaoIds, operadorIds, clienteIds },
         contextoFaixa,
         regras,
         agora
       ),
       ...calcularEstatisticasDeLicencas(licencasQuery.data, agora),
     };
-  }, [projetosQuery.data, licencasQuery.data, datas, contextoFaixa, regras, caminhaoIds, operadorIds]);
+  }, [projetosQuery.data, licencasQuery.data, datas, contextoFaixa, regras, caminhaoIds, operadorIds, clienteIds]);
 
   return {
     data,

@@ -15,6 +15,7 @@ import { useContextoFaixa } from '@/hooks/useContextoFaixa';
 import { useCaminhoes } from '@/hooks/cadastro/useCaminhoes';
 import { rotuloCaminhao } from '@/helpers/rotuloCaminhao';
 import { useOperadores } from '@/hooks/cadastro/useOperadores';
+import { useClientes } from '@/hooks/cadastro/useClientes';
 import { useOcorrenciasAbertas } from '@/hooks/ocorrencias/useOcorrenciasAbertas';
 import { Button } from '@/components/ui/Button/Button';
 import { Select } from '@/components/ui/Select/Select';
@@ -47,11 +48,13 @@ function PainelOperacional({ companyId }: { companyId: string | null }) {
   const [datas, setDatas] = useState<IntervaloDigitado>(() => datasDoPeriodo(PERIODO_INICIAL, { inicio: '', fim: '' }));
   const [caminhaoIds, setCaminhaoIds] = useState<string[]>([]);
   const [operadorIds, setOperadorIds] = useState<string[]>([]);
+  const [clienteIds, setClienteIds] = useState<string[]>([]);
   const [metricas, setMetricas] = useState<MetricasDosRankings>(METRICAS_PADRAO);
   const [exportarAberto, setExportarAberto] = useState(false);
 
   const { itens: caminhoes } = useCaminhoes(companyId);
   const { itens: operadores } = useOperadores(companyId);
+  const { itens: clientes } = useClientes(companyId);
   const ocorrenciasAbertas = useOcorrenciasAbertas(companyId);
   const contextoFaixa = useContextoFaixa(companyId);
   const { data, isLoading, isError, isAtualizando } = useDashboardStats(
@@ -59,11 +62,13 @@ function PainelOperacional({ companyId }: { companyId: string | null }) {
     datas,
     caminhaoIds,
     operadorIds,
+    clienteIds,
     contextoFaixa
   );
 
   const opcoesSelectUmb = (caminhoes ?? []).map((c) => ({ value: c.id, label: rotuloCaminhao(c) }));
   const opcoesSelectOperador = (operadores ?? []).map((o) => ({ value: o.id, label: o.nome }));
+  const opcoesSelectCliente = (clientes ?? []).map((c) => ({ value: c.id, label: c.nome }));
 
   const periodoLabel = labelDasDatas(datas);
   const periodo = periodoDasDatas(datas);
@@ -96,13 +101,14 @@ function PainelOperacional({ companyId }: { companyId: string | null }) {
   }
 
   const { faixaEmpresa } = contextoFaixa;
-  const blocos = blocosVisiveisDoPainel({ umbs: caminhaoIds.length, operadores: operadorIds.length });
+  const blocos = blocosVisiveisDoPainel({ umbs: caminhaoIds.length, operadores: operadorIds.length, clientes: clienteIds.length });
 
   const montarDadosDoRelatorio = (tema: TemaDoRelatorio) => {
     const agora = new Date();
     const intervalo = intervaloDasDatas(datas);
     const nomesUmbs = caminhoes.filter((c) => caminhaoIds.includes(c.id)).map(rotuloCaminhao);
     const nomesOperadores = operadores.filter((o) => operadorIds.includes(o.id)).map((o) => o.nome);
+    const nomesClientes = clientes.filter((c) => clienteIds.includes(c.id)).map((c) => c.nome);
     return {
       tema,
       empresa: empresaDoRelatorio(company),
@@ -111,6 +117,7 @@ function PainelOperacional({ companyId }: { companyId: string | null }) {
       filtros: [
         descreverFiltro('UMB', nomesUmbs),
         descreverFiltro('Operadores', nomesOperadores),
+        descreverFiltro('Clientes', nomesClientes),
       ].filter((filtro): filtro is string => filtro !== null),
       estatisticas: data,
       faixa: faixaEmpresa,
@@ -146,6 +153,14 @@ function PainelOperacional({ companyId }: { companyId: string | null }) {
         placeholder="Todos"
         size="sm"
         label='Operadores'
+      />
+      <MultiSelect
+        values={clienteIds}
+        onValuesChange={setClienteIds}
+        options={opcoesSelectCliente}
+        placeholder="Todos"
+        size="sm"
+        label='Cliente'
       />
       <div className={styles.exportar}>
         <Button variant="ghost" icon={<Download size={16} />} onClick={() => setExportarAberto(true)} loading={isAtualizando}>

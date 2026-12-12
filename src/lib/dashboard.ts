@@ -82,8 +82,7 @@ export interface EstatisticasDeLicencas {
 export interface FiltrosAplicadosNoPainel {
   umbs: number;
   operadores: number;
-  clientes?: number;
-  produtos?: number;
+  clientes: number;
 }
 
 export interface BlocosDoPainel {
@@ -96,8 +95,8 @@ export interface BlocosDoPainel {
 
 // Licenças e ocorrências abertas são da empresa toda: só o período não as invalida, um filtro de fogo sim.
 // Ranking com um único item filtrado é só aquele item, então some.
-export function blocosVisiveisDoPainel({ umbs, operadores, clientes = 0, produtos = 0 }: FiltrosAplicadosNoPainel): BlocosDoPainel {
-  const filtraFogos = umbs + operadores + clientes + produtos > 0;
+export function blocosVisiveisDoPainel({ umbs, operadores, clientes }: FiltrosAplicadosNoPainel): BlocosDoPainel {
+  const filtraFogos = umbs + operadores + clientes > 0;
   return {
     rankingUmb: umbs !== 1,
     rankingOperadores: operadores !== 1,
@@ -114,6 +113,7 @@ export interface FiltrosDeFogos {
   fim?: Date | null;
   caminhaoIds: string[];
   operadorIds: string[];
+  clienteIds: string[];
 }
 
 const DIAS_LIMITE_AGRUPAMENTO_DIARIO = 31;
@@ -179,13 +179,14 @@ function gruposDoIntervalo(inicio: Date, fim: Date, granularidade: Granularidade
 
 const kgAplicadoDoFogo = (projeto: Projeto) => paraKg(projeto.informacoesOperacao?.kgAplicado) ?? 0;
 
-export function filtrarFogos(projetos: Projeto[], { inicio, fim, caminhaoIds, operadorIds }: FiltrosDeFogos): Projeto[] {
+export function filtrarFogos(projetos: Projeto[], { inicio, fim, caminhaoIds, operadorIds, clienteIds }: FiltrosDeFogos): Projeto[] {
   return projetos.filter((projeto) => {
     const dataCriacao = dataDoFogo(projeto.dataCriacao);
     if (inicio && dataCriacao < inicio) return false;
     if (fim && dataCriacao > fim) return false;
     if (caminhaoIds.length > 0 && !caminhaoIds.includes(projeto.informacoesOperacao?.caminhao?.id ?? '')) return false;
     if (operadorIds.length > 0 && !projeto.informacoesOperacao?.equipe?.some((membro) => operadorIds.includes(membro.id))) return false;
+    if (clienteIds.length > 0 && !clienteIds.includes(projeto.cliente?.id ?? '')) return false;
     return true;
   });
 }
