@@ -171,3 +171,27 @@
   font-size: var(--font-size-small);
   color: var(--warn);
 }
+
+.infoPainel {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-small);
+  margin-top: var(--spacing-default);
+  padding: var(--spacing-small) var(--spacing-default);
+  border: 1px solid color-mix(in srgb, var(--data) 35%, transparent);
+  border-radius: var(--radius-lg);
+  background: var(--data-soft);
+  font-size: var(--font-size-default);
+  color: var(--text);
+
+  svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: var(--data);
+  }
+}
+
+.linkPainel {
+  color: var(--text);
+  text-decoration: underline;
+}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
+import Link from 'next/link';
 import clsx from 'clsx';
 import { ArrowLeft, Download, Eye, Flame, Grid3x3, Info } from 'lucide-react';
 import { useAppAuth } from '@/hooks/useAppAuth';
@@ -163,7 +164,7 @@ export function ModalGerarRelatorio({ fogos, onFechar }: ModalGerarRelatorioProp
       onOpenChange={fechar}
       title="Gerar relatório"
       description={`${plural(fogos.length, 'fogo selecionado', 'fogos selecionados')}. Escolha o que entra no PDF.`}
-      width={560}
+      width={600}
       footer={
         <>
           <Button variant="ghost" icon={<Eye size={16} />} onClick={preVisualizar} loading={gerando === 'previa'} disabled={!podeGerar}>
@@ -190,6 +191,13 @@ export function ModalGerarRelatorio({ fogos, onFechar }: ModalGerarRelatorioProp
           );
         })}
       </div>
+      <p className={styles.infoPainel}>
+        <Info size={16} />
+        <span>
+          Procurando onde exportar o relatório do Dashboard? Ele é exportado direto no{' '}
+          <Link href="/dashboard" className={styles.linkPainel}>Painel operacional</Link>, com os filtros aplicados lá.
+        </span>
+      </p>
     </Modal>
   );
 }
